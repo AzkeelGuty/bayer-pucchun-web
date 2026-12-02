@@ -47,8 +47,12 @@ try{
         ensure($api->countRows($dataset)===count($api->rows($dataset)),'Contador panel v2 coincide con filas: '.$dataset);
         ensure($api->countRows($dataset,['from'=>'2026-11-13'])===count($api->rows($dataset,['from'=>'2026-11-13'])),'Contador con filtros coincide: '.$dataset);
     }
-    ensure(count($sales)===2&&count($guides)===1&&count($stock)===1,'Solo publicados con referencia fiscal en ventas y guías');
-    $sale=$api->rows('facturas',['document_status'=>'VIGENTE'])[0];
+    ensure(count($sales)===3&&count($guides)===2&&count($stock)===1,'Todos los publicados, sin exigir referencia fiscal');
+    $sale=array_values(array_filter($sales,fn($row)=>$row['numero_documento']==='F001-00000101'))[0];
+    $guide=array_values(array_filter($guides,fn($row)=>$row['numero_documento']==='T001-00000205'))[0];
+    $internal=array_values(array_filter($sales,fn($row)=>$row['numero_documento']==='INT-FAC-00000003'))[0];
+    $internalGuide=array_values(array_filter($guides,fn($row)=>$row['numero_documento']==='INT-GD-00000002'))[0];
+    ensure($internal['estado_documento']===1 && $internalGuide['estado_sunat']===null && $internalGuide['numero_documento_origen']==='INT-FAC-00000003','Sin referencia fiscal: identificador real ERP, sin simular emisión o usar BETA');
     ensure(count($sale)===24 && count($guides[0])===21 && count($stock[0])===11,'24, 21 y 11 columnas');
     foreach(['facturas','guias','stock'] as $dataset){
         $all=$api->rows($dataset);
@@ -61,9 +65,9 @@ try{
     ensure($sale['dni_vendedor']==='01234567' && $sale['ruc_distribuidor']==='20123456789','Identificadores como texto');
     ensure($sale['distrito']==='X1' && $sale['provincia']==='P1','Despacho de sucursal, no domicilio cliente');
     ensure($sale['cantidad']===3 && $sale['precio_unitario']===20.0 && $sale['importe_linea']===60.0,'Importe por línea');
-    ensure($guides[0]['numero_documento']==='T001-00000205'&&$guides[0]['numero_documento_origen']==='F001-00000101','Vínculo fiscal sin referencias INT');
-    ensure($guides[0]['distrito']==='X2'&&$guides[0]['tipo_documento_cliente']==='DNI','Despacho explícito y DNI');
-    ensure($guides[0]['estado_sunat']==='EMISION_EXTERNA_DECLARADA','La declaración externa no simula un CDR');
+    ensure($guide['numero_documento']==='T001-00000205'&&$guide['numero_documento_origen']==='F001-00000101','Vínculo fiscal sin referencias INT');
+    ensure($guide['distrito']==='X2'&&$guide['tipo_documento_cliente']==='DNI','Despacho explícito y DNI');
+    ensure($guide['estado_sunat']==='EMISION_EXTERNA_DECLARADA','La declaración externa no simula un CDR');
     ensure(!isset($stock[0]['codigo_sucursal'])&&str_contains($stock[0]['nombre_almacen'],'D2-P2-X2')&&$stock[0]['lote']===null,'Almacén geográfico y lote opcional');
     ensure($api->rows('facturas',['from'=>'2026-11-13'])===[],'Filtro por fecha');
     ensure($pdo->query('SELECT numero FROM documentos_cabecera WHERE id=1')->fetchColumn()==='INT-FAC-00000001','No renumerar la base');
@@ -72,7 +76,7 @@ try{
     $draftLines=[['producto_id'=>1,'unidad_id'=>1,'cantidad'=>1,'valor_unitario'=>10]];
     $draftId=$docs->createWithFiscalReference($draftHeader,$draftLines,1,'F001-999',true);
     ensure($refs->displayNumbers('documentos',[$draftId])[$draftId]==='F001-00000999','Número fiscal desde captura');
-    ensure(count($api->rows('facturas'))===2,'Un borrador con referencia real no se publica automáticamente');
+    ensure(count($api->rows('facturas'))===3,'Un borrador con referencia real no se publica automáticamente');
     $before=(int)$pdo->query('SELECT COUNT(*) FROM documentos_cabecera')->fetchColumn();
     rejects(fn()=>$docs->createWithFiscalReference($draftHeader,$draftLines,1,'F001-999',true),HttpException::class);
     ensure((int)$pdo->query('SELECT COUNT(*) FROM documentos_cabecera')->fetchColumn()===$before,'Referencia duplicada revierte la creación completa');
@@ -80,7 +84,7 @@ try{
     $guideHeader=['numero'=>'','fecha'=>'2026-11-26','cliente_id'=>1,'vendedor_id'=>1,'sucursal_id'=>1,'departamento_id'=>null,'provincia_id'=>null,'distrito_id'=>null,'precio_igv_modalidad'=>null];
     $guideId=$guideRepo->createWithFiscalReference($guideHeader,[['producto_id'=>1,'unidad_id'=>1,'cantidad'=>1,'valor_unitario'=>null]],1,'T001-999',true);
     ensure($refs->displayNumbers('guias',[$guideId])[$guideId]==='T001-00000999','Número fiscal desde nueva guía');
-    ensure(count($api->rows('guias'))===1,'Guía en borrador no se publica automáticamente');
+    ensure(count($api->rows('guias'))===2,'Guía en borrador no se publica automáticamente');
     ensure($refs->displayNumbers('documentos',[1,2,3])[1]==='F001-00000101','Mostrar número de producción');
     ensure($refs->displayNumbers('documentos',[3])[3]===null,'No mostrar el correlativo beta');
     ensure($refs->displayNumbers('guias',[1])[1]==='T001-00000205','Mostrar número fiscal de guía');
@@ -103,7 +107,7 @@ try{
     rejects(fn()=>$refs->save('documentos',$b,'F001-1000',null,true,1,true),HttpException::class);
     $g=$guideRepo->createAutoNumbered($guideHeader,[['producto_id'=>1,'unidad_id'=>1,'cantidad'=>1,'valor_unitario'=>null]],1);
     ensure($automatic->labels('guias',[$g])[$g]==='T001-00001000 · Pendiente de emisión','Serie independiente para guías');
-    ensure(count($api->rows('facturas'))===2&&count($api->rows('guias'))===1,'Reservas sin emitir no alteran datos fiscales entregados a Bayer');
+    ensure(count($api->rows('facturas'))===3&&count($api->rows('guias'))===2,'Reservas en borrador no se publican');
     $docs->deleteDraft($a,1,1);
     $c=$docs->createAutoNumbered($draftHeader,$draftLines,1);
     ensure($automatic->labels('documentos',[$c])[$c]==='F001-00001002 · Pendiente de emisión','No reutilizar un número tras eliminar borrador');

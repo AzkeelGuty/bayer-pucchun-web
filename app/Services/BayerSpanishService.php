@@ -4,7 +4,7 @@ namespace App\Services;
 use PDO;
 use App\Exceptions\HttpException;
 
-/** Contrato español de entrega Bayer. Mantiene intacta la API v1. */
+/** Contrato español de entrega Bayer. Entrega registros publicados con identificadores reales del ERP. */
 final class BayerSpanishService
 {
     public function __construct(private PDO $pdo) {}
@@ -45,22 +45,22 @@ final class BayerSpanishService
         if(!(new BayerFiscalReferenceService($this->pdo))->available())throw new HttpException(503,'Debe aplicar la migración 019 de integración Bayer.');
         $params=[];$where=["h.estado_registro='PUBLICADO'"];
         if($dataset==='facturas'){
-            $number=self::FISCAL;
+            $number="COALESCE(".self::FISCAL.",NULLIF(h.numero,''))";
             $select=self::DEALER.",td.codigo codigo_tipo_documento,td.nombre tipo_documento,CASE h.estado_comprobante WHEN 'VIGENTE' THEN 1 WHEN 'ANULADO' THEN 0 END estado_documento,h.medio_pago medio_pago,$number numero_documento,h.fecha fecha_documento,".self::PEOPLE.','.self::CUSTOMER.','.self::PRODUCT.",d.cantidad cantidad,d.valor_unitario precio_unitario,ROUND(d.cantidad*d.valor_unitario,2) importe_linea,".self::GEO;
             $from="documentos_cabecera h JOIN tipos_documento td ON td.id=h.tipo_documento_id JOIN documentos_detalle d ON d.documento_id=h.id".self::PEOPLEJOIN.self::PRODUCTJOIN.
                 " LEFT JOIN sunat_emisiones em ON em.documento_id=h.id AND em.ambiente='PRODUCCION' AND em.ruc_emisor=e.ruc LEFT JOIN bayer_referencias_fiscales rf ON rf.documento_id=h.id AND rf.ruc_emisor=e.ruc".self::GEOJOIN;
-            $where[]="($number) IS NOT NULL";$date='h.fecha';
+            $date='h.fecha';
             if(isset($filters['document_status'])){$where[]='h.estado_comprobante=?';$params[]=$filters['document_status'];}
         }elseif($dataset==='guias'){
-            $number='rf.numero_fiscal';
-            $select=self::DEALER.",$number numero_documento,'EMISION_EXTERNA_DECLARADA' estado_sunat,h.documento_origen_id id_documento_origen,".self::SOURCE_FISCAL." numero_documento_origen,h.fecha fecha_documento,".self::PEOPLE.",CASE c.tipo_doc WHEN '01' THEN 'DNI' WHEN '06' THEN 'RUC' ELSE c.tipo_doc END tipo_documento_cliente,c.nro_doc numero_documento_cliente,c.razon_social nombre_cliente,".self::PRODUCT.",d.cantidad cantidad,".self::GEO;
+            $number="COALESCE(rf.numero_fiscal,NULLIF(h.numero,''))";
+            $select=self::DEALER.",$number numero_documento,CASE WHEN rf.numero_fiscal IS NOT NULL THEN 'EMISION_EXTERNA_DECLARADA' ELSE NULL END estado_sunat,h.documento_origen_id id_documento_origen,"."COALESCE(".self::SOURCE_FISCAL.",NULLIF(od.numero,'')) numero_documento_origen,h.fecha fecha_documento,".self::PEOPLE.",CASE c.tipo_doc WHEN '01' THEN 'DNI' WHEN '06' THEN 'RUC' ELSE c.tipo_doc END tipo_documento_cliente,c.nro_doc numero_documento_cliente,c.razon_social nombre_cliente,".self::PRODUCT.",d.cantidad cantidad,".self::GEO;
             $from="guias_cabecera h JOIN guias_detalle d ON d.guia_id=h.id".self::PEOPLEJOIN.self::PRODUCTJOIN.
-                " JOIN bayer_referencias_fiscales rf ON rf.guia_id=h.id AND rf.ruc_emisor=e.ruc LEFT JOIN documentos_cabecera od ON od.id=h.documento_origen_id LEFT JOIN sucursales os ON os.id=od.sucursal_id LEFT JOIN empresas oeempresa ON oeempresa.id=os.empresa_id LEFT JOIN sunat_emisiones oe ON oe.documento_id=od.id AND oe.ambiente='PRODUCCION' AND oe.ruc_emisor=oeempresa.ruc LEFT JOIN bayer_referencias_fiscales ofi ON ofi.documento_id=od.id AND ofi.ruc_emisor=oeempresa.ruc".self::GEOJOIN;
-            $where[]="$number IS NOT NULL";$date='h.fecha';
+                " LEFT JOIN bayer_referencias_fiscales rf ON rf.guia_id=h.id AND rf.ruc_emisor=e.ruc LEFT JOIN documentos_cabecera od ON od.id=h.documento_origen_id LEFT JOIN sucursales os ON os.id=od.sucursal_id LEFT JOIN empresas oeempresa ON oeempresa.id=os.empresa_id LEFT JOIN sunat_emisiones oe ON oe.documento_id=od.id AND oe.ambiente='PRODUCCION' AND oe.ruc_emisor=oeempresa.ruc LEFT JOIN bayer_referencias_fiscales ofi ON ofi.documento_id=od.id AND ofi.ruc_emisor=oeempresa.ruc".self::GEOJOIN;
+            $date='h.fecha';
         }elseif($dataset==='stock'){
             $number='a.codigo';
-            $select=self::DEALER.",h.fecha_stock fecha_stock,a.codigo codigo_almacen,CASE WHEN di.id IS NULL THEN a.nombre ELSE CONCAT(a.nombre,' (',dpto.nombre,'-',p.nombre,'-',di.nombre,')') END nombre_almacen,".self::PRODUCT.",l.codigo_lote lote,d.cantidad cantidad,l.fecha_vencimiento fecha_vencimiento";
-            $from="stock_cabecera h JOIN stock_detalle d ON d.stock_id=h.id JOIN almacenes a ON a.id=h.almacen_id JOIN sucursales s ON s.id=a.sucursal_id JOIN empresas e ON e.id=s.empresa_id".self::PRODUCTJOIN." LEFT JOIN lotes l ON l.id=d.lote_id LEFT JOIN distritos di ON di.id=COALESCE(a.distrito_id,s.distrito_id) LEFT JOIN provincias p ON p.id=di.provincia_id LEFT JOIN departamentos dpto ON dpto.id=p.departamento_id";
+            $select=self::DEALER.",h.fecha_stock fecha_stock,a.codigo codigo_almacen,CASE WHEN di.id IS NULL THEN TRIM(a.nombre) ELSE CONCAT(TRIM(a.nombre),' (',CONCAT_WS('-',dpto.nombre,p.nombre,di.nombre),')') END nombre_almacen,".self::PRODUCT.",l.codigo_lote lote,d.cantidad cantidad,l.fecha_vencimiento fecha_vencimiento";
+            $from="stock_cabecera h JOIN stock_detalle d ON d.stock_id=h.id JOIN almacenes a ON a.id=h.almacen_id JOIN sucursales s ON s.id=a.sucursal_id JOIN empresas e ON e.id=s.empresa_id".self::PRODUCTJOIN." LEFT JOIN lotes l ON l.id=d.lote_id LEFT JOIN distritos di ON di.id=a.distrito_id LEFT JOIN provincias p ON p.id=di.provincia_id LEFT JOIN departamentos dpto ON dpto.id=p.departamento_id";
             $date='h.fecha_stock';
         }else throw new \InvalidArgumentException('Conjunto de datos inválido.');
         foreach(['from'=>'>=','to'=>'<='] as $key=>$op)if(isset($filters[$key])){$where[]="$date $op ?";$params[]=$filters[$key];}

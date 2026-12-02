@@ -326,7 +326,8 @@ final class ApiController
                 'metadatos'=>['version_api'=>'v2','id_solicitud'=>$this->requestId,
                     'fecha_generacion'=>date(DATE_ATOM),'conjunto'=>$dataset,
                     'total_registros'=>array_sum($counts),'registros_por_conjunto'=>$counts,
-                    'criterio_documentos'=>'PUBLICADOS_CON_NUMERO_FISCAL_REAL'],
+                    'criterio_documentos'=>'PUBLICADOS',
+                    'criterio_numeracion'=>'Número confirmado cuando existe; en otro caso, identificador registrado en el ERP. La publicación no acredita emisión fiscal.'],
                 'datos'=>$dataset==='todo'?$data:$data[$dataset],
             ]);
         }catch(\InvalidArgumentException $e){$this->error('INVALID_FILTER',$e->getMessage(),422);}
