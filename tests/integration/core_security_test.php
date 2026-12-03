@@ -48,6 +48,9 @@ try {
     $db->load('database/migrations/016_perfiles_usuarios.sql');
     $db->load('database/migrations/013_calculos_totales_documentos_guias.sql');
     $db->load('database/migrations/009_guias_desde_documentos_y_pagos.sql');
+    $db->load('database/migrations/005_api_tokens.sql');
+    $db->load('database/migrations/012_sunat_emision_cpe.sql');
+    $db->load('database/migrations/019_integracion_bayer_espanol.sql');
     fixtures($db->pdo);
     $pdo = $db->pdo;
     $roles = ['ADMIN','DIGITADOR','SUPERVISOR','GERENCIA','BAYER'];
@@ -112,8 +115,8 @@ try {
 
     // API: primero login de usuario, luego Bearer token temporal; no usa CSRF de sesión web.
     $apiClient=[];
-    ensure(request('/api/v1/bayer/all',$apiClient)['status']===401,'API data requires Bearer token');
-    $apiLogin=request('/api/v1/auth/login',$apiClient,[
+    ensure(request('/api/v2/bayer/todo',$apiClient)['status']===401,'API data requires Bearer token');
+    $apiLogin=request('/api/v2/auth/login',$apiClient,[
         'email'=>'bayer@example.invalid',
         'password'=>$password,
     ]);
@@ -121,18 +124,21 @@ try {
     $apiPayload=json_decode($apiLogin['body'],true,512,JSON_THROW_ON_ERROR);
     $apiToken=(string)($apiPayload['auth']['access_token']??'');
     ensure(str_starts_with($apiToken,'puc_'),'API login returns temporary token');
-    $apiData=request('/api/v1/bayer/all',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
+    ensure(($apiPayload['meta']['apiVersion']??null)==='v2','Login returns version v2');
+    $apiData=request('/api/v2/bayer/todo',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
     ensure($apiData['status']===200 && str_contains($apiData['body'],'PUBLICADO-ONLY'),'Bearer token unlocks published API data');
-    ensure(str_contains($apiData['body'],'COMMERCIAL-ANULADO') && str_contains($apiData['body'],'"documentStatus": "ANULADO"'),'API exposes commercial status for published vouchers');
+    $apiRows=json_decode($apiData['body'],true,512,JSON_THROW_ON_ERROR);
+    ensure(($apiRows['metadatos']['version_api']??null)==='v2' && count($apiRows['datos']['facturas']??[])===2,'v2 returns exactly the two published document lines');
+    ensure(str_contains($apiData['body'],'COMMERCIAL-ANULADO') && str_contains($apiData['body'],'"estado_documento": 0'),'API exposes commercial status for published vouchers');
     foreach(['BORRADOR','VALIDADO','OBSERVADO','ANULADO'] as $state){
         ensure(!str_contains($apiData['body'],$state.'-ONLY'),'API hides non-published state '.$state);
     }
-    $apiCancelled=request('/api/v1/bayer/sales?document_status=ANULADO',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
+    $apiCancelled=request('/api/v2/bayer/facturas?estado_documento=0',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
     ensure($apiCancelled['status']===200 && str_contains($apiCancelled['body'],'COMMERCIAL-ANULADO') && !str_contains($apiCancelled['body'],'PUBLICADO-ONLY'),'API filters commercial ANULADO vouchers');
-    ensure(request('/api/v1/bayer/sales?document_status=INVALIDO',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json'])['status']===422,'API rejects invalid commercial status filter');
-    $apiLogout=request('/api/v1/auth/logout',$apiClient,[],['Authorization: Bearer '.$apiToken,'Accept: application/json']);
+    ensure(request('/api/v2/bayer/facturas?estado_documento=INVALIDO',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json'])['status']===422,'API rejects invalid commercial status filter');
+    $apiLogout=request('/api/v2/auth/logout',$apiClient,[],['Authorization: Bearer '.$apiToken,'Accept: application/json']);
     ensure($apiLogout['status']===200,'API logout revokes token without CSRF');
-    ensure(request('/api/v1/bayer/all',$apiClient,null,['Authorization: Bearer '.$apiToken])['status']===401,'Revoked API token cannot be reused');
+    ensure(request('/api/v2/bayer/todo',$apiClient,null,['Authorization: Bearer '.$apiToken])['status']===401,'Revoked API token cannot be reused');
 
     $guest=[];
     ensure(request('/dashboard',$guest)['status']===302,'Guest redirects to login');
