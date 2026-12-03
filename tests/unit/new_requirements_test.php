@@ -167,6 +167,8 @@ $apiPanelController=$read('app/Controllers/BackofficeController.php');
 req(str_contains($apiPanelController,"'/api/v2/bayer'") && str_contains($apiPanelController,'->countRows('),'Panel debe usar rutas y contadores v2.');
 req(str_contains($apiPanelController,"'/api/v2/auth'") && !str_contains($apiPanelController,'/api/v1/'),'El panel debe mostrar la autenticación v2.');
 req(!str_contains($apiEvolution,'/api/v1/'),'La vista no debe anunciar autenticación v1.');
+req(str_contains($apiEvolution,'/todo?inventario=completo') && str_contains($apiEvolution,'/stock-consolidado') && str_contains($apiEvolution,'UnifiedStockService::apiFields()'),'Panel presenta los cuatro conjuntos con campos reales.');
+req(str_contains($apiPanelController,"counts['stock_consolidado']"),'Panel incluye contador del inventario consolidado.');
 req(!str_contains($apiController,'/api/v1/') && str_contains($apiController,"VERSION = 'v2'"),'Controlador y respuesta de autenticación deben usar v2.');
 req(str_contains($apiController,"'unidad_medida'=>"),'El contrato debe anunciar la unidad de medida.');
 

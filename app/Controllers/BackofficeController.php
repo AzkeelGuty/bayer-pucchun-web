@@ -340,6 +340,8 @@ final class BackofficeController
             foreach(['facturas','guias','stock'] as $dataset){
                 $counts[$dataset]=$service->countRows($dataset);
             }
+            $summary=(new \App\Services\UnifiedStockService(\db()))->overview();
+            $counts['stock_consolidado']=(int)$summary['total_filas'];
         }catch(\Throwable $error){
             $counts=[];
             $apiDataReady=false;

@@ -54,6 +54,7 @@ try{
 
     $export=$stock->apiRows();
     ensure(count($export)===4,'API consolidada incluye los dos catálogos');
+    foreach($export as $row)ensure(array_keys($row)===UnifiedStockService::apiFields(),'Cada fila conserva los nueve campos del consolidado');
     ensure(count(array_filter($export,fn($x)=>$x['origen']==='PUCCHUN' && $x['cantidad']===null))===2,'No convierte sin reporte a cero');
     ensure(count(array_filter($export,fn($x)=>$x['origen']==='BAYER' && $x['cantidad']===0))===1,'Conserva cero real');
     ensure(count($stock->apiRows(['from'=>'2026-11-20','to'=>'2026-11-25']))===2,'Filtro mensual Bayer sin inventar días');

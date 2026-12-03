@@ -110,6 +110,11 @@ final class UnifiedStockService
      * Misma fuente que el módulo Stock, sin paginación y sin confundir
      * las cantidades del proveedor con el stock físico del distribuidor.
      */
+    public static function apiFields(): array
+    {
+        return explode(' ','origen codigo_producto nombre_producto unidad_medida cantidad fecha_stock codigo_almacen nombre_almacen estado_stock');
+    }
+
     public function apiRows(array $filters=[]): array
     {
         $params=[10,10];$where=[];
