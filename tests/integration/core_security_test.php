@@ -128,7 +128,7 @@ try {
     $apiData=request('/api/v2/bayer/todo',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
     ensure($apiData['status']===200 && str_contains($apiData['body'],'PUBLICADO-ONLY'),'Bearer token unlocks published API data');
     $apiRows=json_decode($apiData['body'],true,512,JSON_THROW_ON_ERROR);
-    ensure(($apiRows['metadatos']['version_api']??null)==='v2' && count($apiRows['datos']['facturas']??[])===2,'v2 returns exactly the two published document lines');
+    ensure(($apiRows['metadatos']['version_api']??null)==='v2' && count($apiRows['datos']['facturas']??[])===2*count(lines()),'v2 returns exactly the lines of both published documents');
     ensure(str_contains($apiData['body'],'COMMERCIAL-ANULADO') && str_contains($apiData['body'],'"estado_documento": 0'),'API exposes commercial status for published vouchers');
     foreach(['BORRADOR','VALIDADO','OBSERVADO','ANULADO'] as $state){
         ensure(!str_contains($apiData['body'],$state.'-ONLY'),'API hides non-published state '.$state);
