@@ -142,7 +142,10 @@ final class UnifiedStockService
         $st=$this->pdo->prepare($sql);$st->execute($params);
         $rows=$st->fetchAll(PDO::FETCH_ASSOC);
         foreach($rows as &$row){
-            if($row['cantidad']!==null)$row['cantidad']=0+$row['cantidad'];
+            if($row['cantidad']!==null){
+                $quantity=0+$row['cantidad'];
+                $row['cantidad']=is_float($quantity)&&$quantity===(float)(int)$quantity?(int)$quantity:$quantity;
+            }
         }
         unset($row);
         return $rows;

@@ -133,6 +133,16 @@ try {
     foreach(['BORRADOR','VALIDADO','OBSERVADO','ANULADO'] as $state){
         ensure(!str_contains($apiData['body'],$state.'-ONLY'),'API hides non-published state '.$state);
     }
+    ensure(request('/api/v2/bayer/stock-consolidado',$apiClient)['status']===401,'Consolidado exige Bearer');
+    $inventoryResponse=request('/api/v2/bayer/stock-consolidado',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
+    ensure($inventoryResponse['status']===200,'Consulta HTTP de inventario consolidado');
+    $inventory=json_decode($inventoryResponse['body'],true,512,JSON_THROW_ON_ERROR);
+    ensure(count($inventory['datos'])===2 && $inventory['datos'][0]['cantidad']===null,'Catálogo sin reporte se entrega sin inventar existencias');
+    $completeResponse=request('/api/v2/bayer/todo?inventario=completo',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
+    ensure($completeResponse['status']===200,'Consulta integral HTTP');
+    $complete=json_decode($completeResponse['body'],true,512,JSON_THROW_ON_ERROR);
+    ensure($complete['datos']['stock_consolidado']===$inventory['datos'],'Consolidado coincide en ambos endpoints');
+    ensure(!isset($apiRows['datos']['stock_consolidado']),'Contrato original conserva tres conjuntos');
     $apiCancelled=request('/api/v2/bayer/facturas?estado_documento=0',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json']);
     ensure($apiCancelled['status']===200 && str_contains($apiCancelled['body'],'COMMERCIAL-ANULADO') && !str_contains($apiCancelled['body'],'PUBLICADO-ONLY'),'API filters commercial ANULADO vouchers');
     ensure(request('/api/v2/bayer/facturas?estado_documento=INVALIDO',$apiClient,null,['Authorization: Bearer '.$apiToken,'Accept: application/json'])['status']===422,'API rejects invalid commercial status filter');
