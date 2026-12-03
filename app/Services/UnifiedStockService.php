@@ -105,6 +105,49 @@ final class UnifiedStockService
                 LEFT JOIN almacenes a ON a.id=r.almacen_id";
     }
 
+    /**
+     * Contrato complementario en español del inventario consolidado.
+     * Misma fuente que el módulo Stock, sin paginación y sin confundir
+     * las cantidades del proveedor con el stock físico del distribuidor.
+     */
+    public function apiRows(array $filters=[]): array
+    {
+        $params=[10,10];$where=[];
+        if(isset($filters['branch'])){$where[]='s.codigo=?';$params[]=$filters['branch'];}
+        if(isset($filters['q'])){
+            $where[]='(i.codigo LIKE ? OR i.producto LIKE ? OR a.codigo LIKE ? OR a.nombre LIKE ?)';
+            $q=$filters['q'].'%';array_push($params,$q,$q,$q,$q);
+        }
+        // El proveedor informa por mes, no por día; no inventar fecha exacta.
+        foreach(['from'=>'>=','to'=>'<='] as $key=>$op){
+            if(isset($filters[$key])){
+                $where[]="((i.fuente='BAYER' AND i.periodo $op ?) OR (i.fuente='PUCCHUN' AND i.periodo $op ?))";
+                array_push($params,substr($filters[$key],0,7),$filters[$key]);
+            }
+        }
+        $sql="SELECT i.fuente origen,i.codigo codigo_producto,i.producto nombre_producto,
+                    NULLIF(i.unidad,'') unidad_medida,i.cantidad cantidad,i.periodo fecha_stock,
+                    a.codigo codigo_almacen,CASE WHEN a.id IS NULL THEN NULL
+                        WHEN di.id IS NULL THEN TRIM(a.nombre)
+                        ELSE CONCAT(TRIM(a.nombre),' (',CONCAT_WS('-',dp.nombre,pv.nombre,di.nombre),')') END nombre_almacen,
+                    i.estado estado_stock
+              FROM (".$this->unifiedSql().") i
+              LEFT JOIN almacenes a ON a.id=i.almacen_id
+              LEFT JOIN sucursales s ON s.id=a.sucursal_id
+              LEFT JOIN distritos di ON di.id=a.distrito_id
+              LEFT JOIN provincias pv ON pv.id=di.provincia_id
+              LEFT JOIN departamentos dp ON dp.id=pv.departamento_id"
+              .($where?' WHERE '.implode(' AND ',$where):'')
+              .' ORDER BY i.fuente,i.codigo,a.codigo,i.unidad,i.periodo';
+        $st=$this->pdo->prepare($sql);$st->execute($params);
+        $rows=$st->fetchAll(PDO::FETCH_ASSOC);
+        foreach($rows as &$row){
+            if($row['cantidad']!==null)$row['cantidad']=0+$row['cantidad'];
+        }
+        unset($row);
+        return $rows;
+    }
+
     public function warehouses(): array
     {
         $s=$this->pdo->query('SELECT id,codigo,nombre FROM almacenes WHERE estado=1 ORDER BY nombre,codigo');

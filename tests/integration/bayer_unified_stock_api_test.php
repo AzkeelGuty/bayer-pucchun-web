@@ -10,6 +10,7 @@ try{
     $db->load('database/schemas/002_schema_v2.sql');
     $db->load('database/migrations/014_catalogo_bayer_nativo.sql');
     $db->load('database/migrations/015_almacenes_referencia_productos.sql');
+    $db->load('database/migrations/019_integracion_bayer_espanol.sql');
     fixtures($db->pdo);
 
     $stock=new UnifiedStockService($db->pdo);
@@ -51,6 +52,11 @@ try{
        (int)$db->pdo->query('SELECT COUNT(*) FROM bayer_precios_referencia')->fetchColumn()===1,
         'Código Bayer y fecha hacen idempotente la actualización');
 
+    $export=$stock->apiRows();
+    ensure(count($export)===4,'API consolidada incluye los dos catálogos');
+    ensure(count(array_filter($export,fn($x)=>$x['origen']==='PUCCHUN' && $x['cantidad']===null))===2,'No convierte sin reporte a cero');
+    ensure(count(array_filter($export,fn($x)=>$x['origen']==='BAYER' && $x['cantidad']===0))===1,'Conserva cero real');
+    ensure(count($stock->apiRows(['from'=>'2026-11-20','to'=>'2026-11-25']))===2,'Filtro mensual Bayer sin inventar días');
     $both=$stock->browse([],15,1);
     ensure($both['total']===4,'La consulta unificada muestra dos Pucchún y dos Bayer');
     ensure((int)$both['summary']['cero']===1 &&
@@ -84,6 +90,9 @@ try{
         $data['fila']=(string)(15+$i);
         $catalog->importRows([$data],'TEST-PAGINACION.xlsx');
     }
+    $all=$stock->apiRows();
+    ensure(count($all)===23,'API consolidada no se limita a las 15 filas de la vista');
+    ensure(count($all)===(int)$stock->overview()['total_filas'],'API y panel consolidado coinciden sin filtros');
     $first=$stock->browse(['fuente'=>'BAYER'],15,1);
     $second=$stock->browse(['fuente'=>'BAYER'],15,2);
     ensure($first['total']===21 && count($first['rows'])===15 &&

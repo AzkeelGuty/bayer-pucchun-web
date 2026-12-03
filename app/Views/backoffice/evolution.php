@@ -128,6 +128,17 @@ unset($dataset);
     <?php endforeach; ?>
 </div>
 
+<div class="card mt-4">
+    <div class="card-body">
+        <h5><i class="bi bi-boxes me-2"></i>Inventario consolidado · Pucchún y Bayer</h5>
+        <div class="row g-2 mt-1">
+            <div class="col-lg-6"><div class="border rounded p-2 text-break"><small class="d-block text-muted">Inventario completo, por origen</small><code>GET <?=e($apiBase)?>/stock-consolidado</code></div></div>
+            <div class="col-lg-6"><div class="border rounded p-2 text-break"><small class="d-block text-muted">Documentos, guías, stock físico e inventario consolidado</small><code>GET <?=e($apiBase)?>/todo?inventario=completo</code></div></div>
+        </div>
+        <div class="small text-muted mt-2">Cantidades sin reporte: null · Stock físico conserva lotes y vencimientos · Saldos separados por origen.</div>
+    </div>
+</div>
+
 <div class="row g-4 mt-1">
     <div class="col-lg-7">
         <div class="card h-100">

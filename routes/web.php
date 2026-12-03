@@ -123,6 +123,7 @@ $router->get('/api/v2/bayer/todo',[ApiController::class,'todoEs']);
 $router->get('/api/v2/bayer/facturas',[ApiController::class,'facturasEs']);
 $router->get('/api/v2/bayer/guias',[ApiController::class,'guiasEs']);
 $router->get('/api/v2/bayer/stock',[ApiController::class,'stockEs']);
+$router->get('/api/v2/bayer/stock-consolidado',[ApiController::class,'stockConsolidadoEs']);
 $router->post('/sunat/referencia-bayer',[\App\Controllers\BayerFiscalReferenceController::class,'save'],[new RoleMiddleware(['ADMIN'])]);
 $router->get('/api/v2/bayer',[ApiController::class,'info']);
 $router->get('/api/v2/bayer/productos',[ApiController::class,'bayerProducts']);

@@ -106,6 +106,8 @@ final class ApiController
                     '/api/v2/bayer/facturas',
                     '/api/v2/bayer/guias',
                     '/api/v2/bayer/stock',
+                    '/api/v2/bayer/stock-consolidado',
+                    '/api/v2/bayer/todo?inventario=completo',
                     '/api/v2/bayer/productos',
                     '/api/v2/bayer/inventario-reportado',
                     '/api/v2/bayer/precios',
@@ -305,6 +307,7 @@ final class ApiController
     public function facturasEs(): void {$this->serveSpanish('facturas');}
     public function guiasEs(): void {$this->serveSpanish('guias');}
     public function stockEs(): void {$this->serveSpanish('stock');}
+    public function stockConsolidadoEs(): void {$this->serveSpanish('stock_consolidado');}
     public function todoEs(): void {$this->serveSpanish('todo');}
 
     private function serveSpanish(string $dataset): void
@@ -319,8 +322,18 @@ final class ApiController
             $filters=$this->filters();
             $service=new \App\Services\BayerSpanishService(\db());
             $sets=$dataset==='todo'?['facturas','guias','stock']:[$dataset];
+            $inventory=$_GET['inventario']??'';
+            if(!is_string($inventory)||!in_array($inventory,['','completo'],true)){
+                throw new \InvalidArgumentException('inventario debe ser completo o estar ausente.');
+            }
+            if($dataset==='todo'&&$inventory==='completo')$sets[]='stock_consolidado';
             $data=[];$counts=[];
-            foreach($sets as $name){$data[$name]=$service->rows($name,$filters);$counts[$name]=count($data[$name]);}
+            foreach($sets as $name){
+                $data[$name]=$name==='stock_consolidado'
+                    ?(new \App\Services\UnifiedStockService(\db()))->apiRows($filters)
+                    :$service->rows($name,$filters);
+                $counts[$name]=count($data[$name]);
+            }
             $this->recordAccess('api_bayer_v2_'.$dataset);
             $this->respond([
                 'metadatos'=>['version_api'=>'v2','id_solicitud'=>$this->requestId,

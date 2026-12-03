@@ -24,3 +24,6 @@ En Vista Portal Bayer → Datos, la opción Datos API v2 utiliza los mismos crit
 El valor inicial del RUC es 00000000000. El administrador lo reemplaza en Catálogos maestros → Empresas → Editar, junto con la razón social. La API consulta estos datos automáticamente, sin cambios de código ni SQL. Mientras el RUC sea provisional, ambos campos se devuelven como nulos. No sustituir el RUC de una empresa con documentos emitidos por el de otra empresa.
 
 Autenticación y revocación: POST /api/v2/auth/login y POST /api/v2/auth/logout. Información: GET /api/v2/bayer. El encabezado X-API-Version indica v2 en todas las respuestas.
+
+## Inventario consolidado (consulta complementaria)
+`GET /api/v2/bayer/stock-consolidado` devuelve todas las filas del consolidado Pucchún y Bayer sin paginación, con `origen`, `codigo_producto`, `nombre_producto`, `unidad_medida`, `cantidad`, `fecha_stock`, `codigo_almacen`, `nombre_almacen`, `estado_stock`. Las existencias sin reporte son nulas; el período mensual Bayer no se convierte en fecha diaria. No se suman los saldos de ambos orígenes. Los filtros de fecha, sucursal y búsqueda son opcionales. `GET /api/v2/bayer/todo?inventario=completo` agrega `stock_consolidado` a las tres colecciones originales. El contrato estándar de 56 campos, incluyendo stock físico con lotes y vencimientos, no cambia.
